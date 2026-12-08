@@ -2,7 +2,7 @@
 
 > Soroban smart contracts for [Refract](https://github.com/refract-protocol) — trustless, oracle-triggered parametric insurance on Stellar.
 
-This repository holds the three on-chain contracts that make up Refract's settlement layer. For the protocol overview, backend, and web app see the sibling repositories:
+This repository holds Refract’s on-chain settlement, governance, and supporting contracts. For the protocol overview, backend, and web app see the sibling repositories:
 
 | Repo | Role |
 |---|---|
@@ -37,13 +37,15 @@ All amounts use **1e7 fixed-point** (the Stellar USDC convention). The contracts
 ## Build & test
 
 ```bash
-cargo test --all                                    # run the unit-test suite (matches CI)
+cargo test --locked --workspace                     # host tests across the workspace
 cargo fmt --all --check                             # formatting
-cargo clippy --all-targets -- -D warnings           # lints
-cargo build --target wasm32-unknown-unknown --release   # optimized wasm
+cargo clippy --locked --workspace --all-targets -- -D warnings           # lints
+cargo build --locked --target wasm32-unknown-unknown --release   # optimized wasm
 ```
 
 The release `.wasm` artifacts land in `target/wasm32-unknown-unknown/release/`.
+Run `cargo test --locked --workspace -- wasm_test` after the release build to
+exercise the Wasm artifacts.
 
 If you add or change a dependency, also run the supply-chain and license check configured in [`deny.toml`](./deny.toml) (`cargo deny check`).
 
@@ -81,7 +83,7 @@ Every CI run uploads the three release contracts as a workflow artefact named `r
 CI produces these files with a committed script, so you can reproduce them locally:
 
 ```bash
-cargo build --target wasm32-unknown-unknown --release
+cargo build --locked --target wasm32-unknown-unknown --release
 python3 scripts/wasm_manifest.py collect --out dist/wasm   # copy, hash, write manifest
 python3 scripts/wasm_manifest.py verify dist/wasm          # re-check files against manifest
 ```

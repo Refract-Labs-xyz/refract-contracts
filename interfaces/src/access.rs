@@ -230,6 +230,75 @@ pub fn propose_admin(env: &Env, caller: &Address, new_admin: &Address) -> Result
     env.storage()
         .instance()
         .set(&AccessKey::PendingAdmin, new_admin);
-    env.eve
+    env.events().publish(
+        (Symbol::new(env, "admin_proposed"), caller.clone()),
+        new_admin.clone(),
+    );
+    Ok(())
+}
 
-/* … truncated 2241 chars — edit only what you need near the top … */
+/// Step two of the admin handover: the pending admin accepts. Anyone else is
+/// rejected with [`RefractError::Unauthorized`].
+pub fn accept_admin(env: &Env, caller: &Address) -> Result<(), RefractError> {
+    caller.require_auth();
+    let pending = pending_admin(env).ok_or(RefractError::NoPendingAdmin)?;
+    if pending != *caller {
+        return Err(RefractError::Unauthorized);
+    }
+    let previous = admin(env)?;
+    env.storage().instance().set(&AccessKey::Admin, caller);
+    env.storage().instance().remove(&AccessKey::PendingAdmin);
+    env.events().publish(
+        (Symbol::new(env, "admin_accepted"), previous),
+        caller.clone(),
+    );
+    Ok(())
+}
+
+/// Whether the contract is paused.
+pub fn is_paused(env: &Env) -> bool {
+    env.storage()
+        .instance()
+        .get(&AccessKey::Paused)
+        .unwrap_or(false)
+}
+
+/// Fail with [`RefractError::Paused`] while paused.
+pub fn require_not_paused(env: &Env) -> Result<(), RefractError> {
+    if is_paused(env) {
+        return Err(RefractError::Paused);
+    }
+    Ok(())
+}
+
+/// Pause the contract. Pauser role (or admin).
+pub fn pause(env: &Env, caller: &Address) -> Result<(), RefractError> {
+    require_role(env, Role::Pauser, caller)?;
+    env.storage().instance().set(&AccessKey::Paused, &true);
+    env.events()
+        .publish((Symbol::new(env, "paused"),), caller.clone());
+    Ok(())
+}
+
+/// Unpause the contract. Pauser role (or admin).
+pub fn unpause(env: &Env, caller: &Address) -> Result<(), RefractError> {
+    require_role(env, Role::Pauser, caller)?;
+    env.storage().instance().set(&AccessKey::Paused, &false);
+    env.events()
+        .publish((Symbol::new(env, "unpaused"),), caller.clone());
+    Ok(())
+}
+
+/// Replace the contract's wasm. Upgrader role (or admin).
+pub fn upgrade(
+    env: &Env,
+    caller: &Address,
+    new_wasm_hash: &BytesN<32>,
+) -> Result<(), RefractError> {
+    require_role(env, Role::Upgrader, caller)?;
+    env.deployer()
+        .update_current_contract_wasm(new_wasm_hash.clone());
+    env.events()
+        .publish((Symbol::new(env, "upgraded"),), new_wasm_hash.clone());
+    Ok(())
+}

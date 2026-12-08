@@ -49,22 +49,18 @@ jobs:
       - name: SDK upgrade verification gate
         run: python3 scripts/verify_sdk_upgrade.py
 
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Check resource budgets
-        run: cargo xtask budget-check
-
-  # Issue #222: deploy, initialise, wire and verify against a local Soroban
-  # sandbox, then re-run to prove the script is idempotent.
-  # pool, policy, oracle and governance are lef
+  # Issue #221: Soroban CPU/memory budgets for backstop, bounty, grants and
+  # treasury. Fails if any entrypoint exceeds its ceiling in
+  # resource_budgets.json; the diff table goes to the job summary.
+  resource-budgets:
+    name: resource budgets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
